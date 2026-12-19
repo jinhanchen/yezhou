@@ -1,6 +1,6 @@
 Orbit 摄影壁纸
 
-来源为 Unsplash。以下为每张照片的原图链接。扩展只加载本地副本。
+来源为 Unsplash。以下为每张照片的原图链接。扩展只加载本地副本。摄影壁纸按窗口和屏幕像素密度选用 1920 或 3840 像素宽的版本。
 Unsplash License　https://unsplash.com/license
 
 大图使用 3840 像素宽的 WebP 文件，图库使用同一照片的 360 像素宽缩略图。

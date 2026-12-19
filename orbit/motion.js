@@ -1,5 +1,22 @@
 'use strict'
 
+;(()=>{
+// The gallery preview can share a foreground renderer with the main wallpaper.
+// Only the last user of a scene may release its generated textures.
+const shared=new Map()
+const align={sakura:.78,moonsea:.29,lanterns:.25,raincity:.5}
+function changeSubject(previous,next){
+  if(Object.hasOwn(align,next))shared.set(next,(shared.get(next)||0)+1)
+  if(!shared.has(previous))return
+  const remaining=shared.get(previous)-1
+  if(remaining)shared.set(previous,remaining)
+  else{
+    shared.delete(previous)
+    if(previous==='raincity')OrbitRain.release()
+    else OrbitNature.release(previous)
+  }
+}
+
 // Only the selected scene owns the foreground canvas and its frame schedule.
 window.OrbitMotion = function(canvas){
   const ctx=canvas.getContext('2d')
@@ -33,11 +50,7 @@ window.OrbitMotion = function(canvas){
       return g
     })
   }
-  const ice=glow('192,229,255',.11,.42)
-  const fly=glow('254,239,99',.073,.39)
-  const lime=glow('174,252,121',.069,.42)
-  const flake=glow('230,243,255',.49,.63)
-  const mist=glow('214,236,255',.23,.72)
+  let ice,fly,lime,flake,mist,jade,teal
   const curtain=(a,b)=>texture(2,256,c=>{
     const g=c.createLinearGradient(0,0,0,256)
     g.addColorStop(0,a+'00')
@@ -49,7 +62,21 @@ window.OrbitMotion = function(canvas){
     g.addColorStop(1,b+'00')
     return g
   })
-  const jade=curtain('#8964ff','#35f8bb'),teal=curtain('#925bef','#4dcbff')
+  function prepare(key){
+    ice=fly=lime=flake=mist=jade=teal=null
+    petal=lantern=bubble=beam=spray=aura=null
+    if(['meteors','polar','whale','moonsea'].includes(key))ice=glow('192,229,255',.11,.42)
+    if(key==='polar'){
+      jade=curtain('#8964ff','#35f8bb')
+      teal=curtain('#925bef','#4dcbff')
+    }else if(key==='fireflies'){
+      fly=glow('254,239,99',.073,.39)
+      lime=glow('174,252,121',.069,.42)
+    }else if(key==='snow'){
+      flake=glow('230,243,255',.49,.63)
+      mist=glow('214,236,255',.23,.72)
+    }
+  }
   function dot(image,x,y,r,a){
     if(a<.015||x<-r||y<-r||x>w+r||y>h+r)return
     ctx.globalAlpha=clamp(a)
@@ -335,7 +362,6 @@ window.OrbitMotion = function(canvas){
   const scenes={meteors,polar,fireflies,snow,sakura,raincity,whale,lanterns,moonsea}
   // Foreground passes use image coordinates so that the projected street and shoreline
   // stay aligned with CSS object-fit:cover, including the overscan for background blur.
-  const align={sakura:.78,moonsea:.29,lanterns:.25,raincity:.5}
   function subject(){
     if(scene==='whale')return school()
     if(!Object.hasOwn(align,scene))return
@@ -387,12 +413,13 @@ window.OrbitMotion = function(canvas){
     scenes[scene]()
     ctx.globalAlpha=1
   }
-  function resize(){
+  function resize(force=false){
     if(!scene)return
     const width=canvas.clientWidth||innerWidth,height=canvas.clientHeight||innerHeight
     const scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1200000/(width*height)))
-    w=Math.max(1,Math.round(width*scale))
-    h=Math.max(1,Math.round(height*scale))
+    const nextW=Math.max(1,Math.round(width*scale)),nextH=Math.max(1,Math.round(height*scale))
+    if(!force&&nextW===w&&nextH===h)return
+    w=nextW;h=nextH
     if(canvas.width!==w)canvas.width=w
     if(canvas.height!==h)canvas.height=h
     unit=Math.max(canvas.id==='effects'?.58:.1,Math.min(w/1000,h/730,1.35))
@@ -409,16 +436,23 @@ window.OrbitMotion = function(canvas){
     frame=requestAnimationFrame(update)
   }
   // 调整模糊度会改变背景的外扩范围，即使窗口本身没有改变尺寸。
-  const bounds=new ResizeObserver(resize)
+  const bounds=new ResizeObserver(()=>resize())
   return function setScene(key){
     const next=Object.hasOwn(scenes,key)?key:''
     if(scene===next)return
     if(frame!==null)cancelAnimationFrame(frame)
     bounds.disconnect()
+    changeSubject(scene,next)
     frame=null;scene=next;clock=0
     setLayer()
+    prepare(scene)
     particles=[];trails=[]
-    if(!scene){ctx.clearRect(0,0,w,h);return}
+    // Clearing pixels alone retains a full-size bitmap in every background tab.
+    if(!scene){
+      w=h=0
+      canvas.width=canvas.height=1
+      return
+    }
     const count={meteors:115,polar:74,fireflies:82,snow:248,
       sakura:85,raincity:360,whale:128,lanterns:24,moonsea:340}[scene]
     particles=field(count,()=>({
@@ -428,8 +462,9 @@ window.OrbitMotion = function(canvas){
     if(scene==='meteors')trails=field(7,i=>meteor(i<3,i))
     if(scene==='raincity')trails=field(45,()=>({x:random(),y:random(),z:random(),phase:random()}))
     bounds.observe(canvas)
-    resize()
+    resize(true)
     stamp=performance.now()
     frame=requestAnimationFrame(update)
   }
 }
+})()

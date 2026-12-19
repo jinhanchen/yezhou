@@ -55,6 +55,36 @@ test('首次打开只有一个空白主页，没有预填数据或个人壁纸',
   assert.equal(data.prefs.photo.length, 0)
 })
 
+test('图片校验拒绝错误填充、非法字符、异常尺寸和超限数据', () => {
+  const data = initial()
+  const item = site(0)
+  data.pages[0].items = [item]
+  const png = fs.readFileSync(path.join(extension, 'orbit16.png'))
+  const encoded = png.toString('base64')
+  const check = s => {
+    item.icon = 'data:image/png;base64,' + s
+    return store.validate(data)
+  }
+  assert.equal(check(encoded).pages[0].items[0].icon, item.icon)
+  for (const bad of [' ', '=', '!', '中', '\n', '\u0000']) {
+    assert.throws(() => check(encoded.slice(0, 45) + bad + encoded.slice(46)))
+  }
+  for (const bad of [encoded + '=', encoded + 'A===', encoded.slice(0,-4)]) assert.throws(() => check(bad))
+  const large = Buffer.from(png)
+  large.writeUInt32BE(4097, 16)
+  assert.throws(() => check(large.toString('base64')), /4096/)
+  assert.throws(() => check(encoded.slice(0,40) + 'A'.repeat(1400000) + encoded.slice(40)))
+  item.icon = ''
+  const jpeg = fs.readFileSync(path.join(extension, 'wallpapers/thumbs/summit.jpg'))
+  data.prefs.photo = 'data:image/jpeg;base64,' + jpeg.toString('base64')
+  store.validate(data)
+  data.prefs.photo = data.prefs.photo.slice(0, -4)
+  assert.throws(() => store.validate(data))
+  data.prefs.photo = ''
+  data.pages[0].widgets = [{id:'album', kind:'album', name:'照片', slot:1, span:1, photos:['']}]
+  assert.throws(() => store.validate(data))
+})
+
 test('导出 JSON 保留文件夹和图标，书签 HTML 转义名称和网址', () => {
   const data = initial()
   const icon = 'data:image/png;base64,' + fs.readFileSync(path.join(extension, 'orbit16.png')).toString('base64')
@@ -180,6 +210,32 @@ test('靠近边缘时可以向上或向左放大，有其他图标时不覆盖',
   page.items = [site(44)]
   assert.equal(store.resizeStart(page, note, {cols: 4, rows: 3}), -1)
   assert.equal(store.dockLimit, 5)
+})
+
+test('整块移动会避开邻居，边缘回退和互换都检查完整占位', () => {
+  const note = {id:'note', slot:0, span:1, frame:{cols:4, rows:3}}
+  const page = {items:[], widgets:[note]}
+  assert.equal(store.moveStart(page, note, 1), 1)
+  assert.equal(store.moveStart(page, note, 71), 44)
+  assert.equal(store.frameSlots(44, note.frame).length, 12)
+  page.items = [site(44)]
+  assert.equal(store.moveStart(page, note, 71), -1)
+  assert.equal(store.moveStart(page, note, 44), 44)
+  page.items.push(site(45))
+  assert.equal(store.moveStart(page, note, 44), -1)
+  assert.equal(note.slot, 0)
+  assert.deepEqual(page.items.map(s => s.slot), [44,45])
+})
+
+test('每张摄影壁纸都有 1920 和 3840 像素宽的本地版本', () => {
+  for (const name of Object.keys(store.walls.photo)) {
+    if (name === 'still') continue // 地球使用单独的 earth.webp
+    for (const [folder,width] of [['medium',1920],['',3840]]) {
+      const file = fs.readFileSync(path.join(extension, 'wallpapers', folder, name+'.webp'))
+      assert.equal(file.toString('ascii', 8, 16), 'WEBPVP8 ')
+      assert.equal(file.readUInt16LE(26) & 0x3fff, width)
+    }
+  }
 })
 
 test('兼容旧每日闹钟、时钟表盘和数字倒计时，拒绝无效时长', () => {

@@ -37,7 +37,7 @@ let turning=null
 const engines={google:'Google',bing:'Bing',baidu:'百度',duck:'DuckDuckGo'}
 const aiNames={chatgpt:'ChatGPT',deepseek:'DeepSeek',gemini:'Gemini'}
 const scenePhotos={meteors:'milky',polar:'boreal',fireflies:'woods',snow:'ice'}
-const playScene=OrbitMotion($('effects'))
+let playScene
 const {walls}=store
 const liveWall=key=>Object.hasOwn(walls.live,key)
 const wallpapers={...walls.photo,...walls.live,...walls.art,custom:'本地图片'}
@@ -143,6 +143,10 @@ function syncAlarms(){
   const warn=()=>fail('未能更新闹钟，请重新打开导航页重试。')
   chrome.runtime.sendMessage({type:'sync-alarms'}).then(ok=>{if(!ok)warn()},warn)
 }
+function hasReminders(layout){
+  return layout.pages.some(p=>p.widgets.some(w=>w.kind==='alarm'&&
+    (w.mode==='timer'?w.deadline>0:w.enabled)))
+}
 async function commit(next,note,page=current,{restore=false,undo=false,focusFolder=null,merge=null,keepContent=null,binding=null,pushPage=false,dragged=!!drag}={}){
   if(busy)return
   busy=true
@@ -163,10 +167,11 @@ async function commit(next,note,page=current,{restore=false,undo=false,focusFold
       next(visible)
       next=draft
     }
-    const clean=store.validate(next)
     const previousBinding=binding&&!undo?{id:binding.id,token:await store.launcher(binding.id,rev)}:null
-    rev=await store.save(clean,base.rev,restore?prev:null,binding)
-    if([prev,clean].some(layout=>layout.pages.some(p=>p.widgets.some(w=>w.kind==='alarm')))){
+    const saved=await store.saveSnapshot(next,base.rev,restore?prev:null,binding)
+    const clean=saved.data
+    rev=saved.rev
+    if(hasReminders(prev)||hasReminders(clean)){
       syncAlarms()
     }
     data=clean
@@ -198,7 +203,22 @@ async function commit(next,note,page=current,{restore=false,undo=false,focusFold
 }
 // 导入的 128×128 PNG 可能已包含透明留白。只延伸矩形图片的纯色边框，
 // 不更改原始图像，不替换自定义底色，也不把透明的文字标志涂成同色。
-const logoStyles=new WeakMap()
+// 按图片内容复用测量结果。保存后网站对象会重建，用户换图时也不会沿用旧测量。
+const logoStyles=new Map()
+let logoChars=0
+function logoStyle(key,img){
+  if(logoStyles.has(key))return logoStyles.get(key)
+  const style=measureLogo(img)
+  if(key.length>256*1024)return style
+  while(logoStyles.size>=192||logoChars+key.length>4*1024*1024){
+    const oldest=logoStyles.keys().next().value
+    logoChars-=oldest.length
+    logoStyles.delete(oldest)
+  }
+  logoStyles.set(key,style)
+  logoChars+=key.length
+  return style
+}
 const probe=make('canvas')
 probe.width=probe.height=64
 const pixels=probe.getContext('2d',{willReadFrequently:true})
@@ -280,12 +300,9 @@ function disc(s){
         face.style.backgroundColor=style.color
         if(style.zoom>1)img.style.transform='scale('+style.zoom+')'
       }
-      if(logoStyles.has(s))fit(logoStyles.get(s))
-      else img.onload=()=>{
-        const style=measureLogo(img)
-        logoStyles.set(s,style)
-        fit(style)
-      }
+      const key=s.icon
+      if(logoStyles.has(key))fit(logoStyles.get(key))
+      else img.onload=()=>fit(logoStyle(key,img))
     }
     img.onerror=fallback;img.src=s.icon;face.append(img)
   }else fallback()
@@ -577,6 +594,7 @@ function beginDrag(e,kind,id){
     const item=data.pages[current][dragList(kind)].find(x=>x.id===id)
     drag.frame=store.frameOf(item)
     if(kind==='widget'){
+      drag.widget=item
       const tile=drag.el.closest('.slot').querySelector('.widget-tile')
       e.dataTransfer.setDragImage(tile,tile.offsetWidth/2,tile.offsetHeight/2)
     }
@@ -597,16 +615,47 @@ function endDrag(){
   clearLanding()
   refresh().catch(fail)
 }
+const footprint=make('div','drop-layout')
+footprint.setAttribute('aria-hidden','true')
 function clearLanding(){
-  document.querySelectorAll('.over,.drop-cell').forEach(n=>{
+  footprint.remove()
+  document.querySelectorAll('.over,.drop-cell,.drop-blocked').forEach(n=>{
     n.classList.remove('over','group-drop','swap-drop','drop-cell','drop-blocked')
-    delete n.dataset.dropSize
   })
 }
 function landing(to,slot){
   const dest=data.pages[to]
   if(slot==null)return store.free(dest,drag.frame)
+  if(to===drag.from&&drag.widget)return store.moveStart(dest,drag.widget,slot)
   return store.resizeStart(dest,{slot},drag.frame)
+}
+function showFootprint(grid,to,start){
+  if(footprint.parentElement===grid&&Number(footprint.dataset.start)===start)return
+  const {cols,rows}=drag.frame
+  const mark=make('div','drop-footprint')
+  footprint.dataset.start=start
+  footprint.replaceChildren()
+  if(!matchMedia('(max-width:950px)').matches){
+    mark.style.gridColumn=(start%12+1)+' / span '+cols
+    mark.style.gridRow=(Math.floor(start/12)+1)+' / span '+rows
+    footprint.append(mark)
+  }else{
+    // 窄屏松手后空格会收起。用同一个 CSS 网格预排落点之前的内容，不复制图片和事件。
+    const page=data.pages[to],source=drag.widget
+    const before=[]
+    for(const item of [...page.items,...(page.folders||[]),...page.widgets]){
+      if(item===source)continue
+      const slot=item.slot===start?source.slot:item.slot
+      if(slot<start)before.push({slot,frame:store.frameOf(item)})
+    }
+    for(const item of [...before.sort(bySlot),{frame:drag.frame,mark}]){
+      const cell=item.mark||make('i')
+      cell.style.gridColumn='span min('+item.frame.cols+', var(--cols))'
+      cell.style.gridRow='span '+item.frame.rows
+      footprint.append(cell)
+    }
+  }
+  grid.append(footprint)
 }
 function placeDrag(to,slot,mode,el,e){
   if(!drag||drag.kind==='shortcut')return
@@ -622,6 +671,10 @@ function placeDrag(to,slot,mode,el,e){
       src.items=src.items.filter(x=>x!==item)
       if(mode==='folder-drop')return folders.receive(next,to,item,el.dataset.folder,merge)
       return folders.group(next,to,item,dest.items.find(x=>x.slot===slot),merge)
+    }
+    if(to===from&&drag.widget){
+      slot=landing(to,slot)
+      if(slot<0)return toast('这里放不下，请换个空位')
     }
     if(to!==from){
       const vacant=landing(to,slot)
@@ -663,30 +716,28 @@ function dropOn(el,to,slot){
   }
   el.ondragover=e=>{
     if(!drag)return
-    e.preventDefault();e.dataTransfer.dropEffect='move';el.classList.add('over')
+    e.preventDefault();e.dataTransfer.dropEffect='move'
+    if(slot!=null&&drag.widget){
+      const start=landing(to,slot)
+      el.classList.toggle('drop-blocked',start<0)
+      if(start<0)footprint.remove()
+      else showFootprint(el.parentElement,to,start)
+      return
+    }
+    el.classList.add('over')
     const mode=intent(e)
     el.classList.toggle('group-drop',mode==='group-drop')
     el.classList.toggle('swap-drop',mode==='swap-drop')
     if(to!==drag.from){
       const start=mode?null:landing(to,slot)
       el.classList.toggle('drop-blocked',start===-1)
-      if(slot!=null&&start!=null&&start>=0){
-        // 窄窗按实际宽度重新排列，存储的第二行与屏幕上的下一行不对应。
-        if(innerWidth<=950){
-          el.classList.add('drop-cell')
-          const {cols,rows}=drag.frame
-          if(cols*rows>1)el.dataset.dropSize=cols+' × '+rows
-        }else{
-          for(const n of store.frameSlots(start,drag.frame))el.parentElement.querySelector('[data-slot="'+n+'"]')?.classList.add('drop-cell')
-        }
-      }
+      if(slot!=null)el.classList.toggle('drop-cell',start!=null&&start>=0)
     }
   }
   el.ondragleave=e=>{
     if(el.contains(e.relatedTarget))return
-    el.classList.remove('over','group-drop','swap-drop','drop-blocked')
-    delete el.dataset.dropSize
-    el.parentElement?.querySelectorAll('.drop-cell').forEach(n=>n.classList.remove('drop-cell'))
+    el.classList.remove('over','group-drop','swap-drop','drop-blocked','drop-cell')
+    if(drag?.widget&&slot!=null&&!e.relatedTarget?.closest?.('.slot')?.ondragover)footprint.remove()
   }
   el.ondrop=e=>{
     if(!drag)return
@@ -756,18 +807,16 @@ function fillGrid(index=current,grid=$grid){
   }
   grid.replaceChildren(fragment)
 }
+let tabsOverflow=true
 function selectTab(smooth=false){
   OrbitClock.update()
-  const tabs=$('pages').children
-  for(let i=0;i<data.pages.length;i++){
-    const b=tabs[i]
-    if(i===current)b.setAttribute('aria-current','page')
-    else b.removeAttribute('aria-current')
-  }
-  revealTab(smooth)
+  tabsBar.querySelector('[aria-current]')?.removeAttribute('aria-current')
+  tabsBar.children[current].setAttribute('aria-current','page')
+  if(!smooth||tabsOverflow)revealTab(smooth)
 }
 function revealTab(smooth=false){
-  if(tabsBar.scrollWidth<=tabsBar.clientWidth)return
+  tabsOverflow=tabsBar.scrollWidth>tabsBar.clientWidth
+  if(!tabsOverflow)return
   const active=tabsBar.children[current]
   if(!active)return
   const box=tabsBar.getBoundingClientRect(),tab=active.getBoundingClientRect()
@@ -877,7 +926,7 @@ function switchTo(i){
   if(!cached)fillGrid()
   if(!incoming.isConnected){
     deck.append(incoming)
-    incoming.scrollTop=0
+    if(cached&&incoming.dataset.scrolled)incoming.scrollTop=0
   }
   if(staticWallpaper.matches)previous.remove()
   else if(reverse)turning.forEach(a=>a.reverse())
@@ -895,17 +944,29 @@ function wallpaper(){
   const blur=pref.blur||0
   $('scenery').style.filter=blur?'blur('+blur+'px)':''
   $('scenery').style.inset=blur?(-2*blur)+'px':''
-  still.hidden=pref.wall==='plain'
-  if(!still.hidden){
+  still.hidden=pref.wall==='plain'||transparency===100
+  if(still.hidden){
+    still.removeAttribute('srcset')
+    still.removeAttribute('src')
+  }else{
     const src=pref.wall==='custom'?pref.photo:artURL(pref.wall)
-    if(still.getAttribute('src')!==src)still.src=src
+    if(still.getAttribute('src')!==src){
+      // object-fit: cover 在竖窗中按高度裁切。由 Chrome 按物理像素选择清晰度。
+      const base=scenePhotos[pref.wall]||pref.wall
+      if(Object.hasOwn(walls.photo,base)&&base!=='still'){
+        still.sizes=base==='woods'?'max(100vw, 100vh * 16 / 9)':'max(100vw, 151vh)'
+        still.srcset='wallpapers/medium/'+base+'.webp 1920w, '+src+' 3840w'
+      }else still.removeAttribute('srcset')
+      still.src=src
+    }
   }
   const animate=!staticWallpaper.matches&&!document.hidden&&transparency<100
   const effect=animate&&liveWall(pref.wall)&&pref.wall!=='motion'?pref.wall:''
   const note=body.querySelector('.motion-note')
   if(note)note.hidden=!staticWallpaper.matches||!liveWall(pref.wall)
   $('effects').hidden=!effect
-  playScene(effect)
+  if(effect)playScene??=OrbitMotion($('effects'))
+  playScene?.(effect)
   still.classList.toggle('earth-drift',animate&&pref.wall==='motion')
 }
 function render(pushPage=false){
@@ -1943,6 +2004,10 @@ function settings(initial='general'){
   $('tab-'+initial).click()
 }
 function events(){
+  deck.addEventListener('scroll',e=>{
+    if(e.target.classList?.contains('page'))e.target.dataset.scrolled=e.target.scrollTop?'1':''
+  },true)
+  new ResizeObserver(()=>revealTab()).observe(tabsBar)
   // 翻页中不允许点击尚在移动的本机启动项。
   deck.addEventListener('click',e=>{
     if(turning&&e.target.closest('[data-kind="app"]')){
@@ -1961,6 +2026,7 @@ function events(){
   window.addEventListener('pagehide',stashPreferences)
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){endDrag();flushPreferences()}
+    else refresh().catch(fail)
     wallpaper()
   })
   $('close').append(glyph('close'));$('close').onclick=closePanel
@@ -2065,9 +2131,9 @@ function events(){
 }
 let pendingRev=0
 async function refresh(){
-  if(busy||preferenceBatch||panel.open||drag||pendingRev<=rev)return
+  if(document.hidden||busy||preferenceBatch||panel.open||drag||pendingRev<=rev)return
   const next=await store.open(window.orbitSeed)
-  if(busy||preferenceBatch||panel.open||drag||next.rev<=rev)return
+  if(document.hidden||busy||preferenceBatch||panel.open||drag||next.rev<=rev)return
   const prev=data.pages[current].id
   data=next.data;rev=next.rev
   current=Math.max(0,data.pages.findIndex(p=>p.id===prev))
@@ -2079,7 +2145,7 @@ async function init(){
   data=saved.data;rev=saved.rev
   if(data.prefs.remember)current=Math.max(0,data.pages.findIndex(p=>p.id===lastPage()))
   events();render()
-  if(data.pages.some(p=>p.widgets.some(w=>w.kind==='alarm')))syncAlarms()
+  if(hasReminders(data))syncAlarms()
   if('BroadcastChannel' in window){
     sync=new BroadcastChannel('orbit:updates')
     if(resumed)sync.postMessage(rev)

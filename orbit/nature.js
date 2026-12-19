@@ -16,9 +16,16 @@ window.OrbitNature=(()=>{
   }
 
   // A small repeating noise lattice keeps foam and fog deterministic across repaints.
-  let seed=5783
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const values=Float32Array.from({length:65536},random)
+  let values
+  function lattice(){
+    const data=new Float32Array(65536)
+    let seed=5783
+    for(let i=0;i<data.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      data[i]=seed/4294967296
+    }
+    return data
+  }
   function noise(x,y){
     const i=Math.floor(x),j=Math.floor(y)
     const a=i&255,b=(i+1)&255,u=(j&255)<<8,v=((j+1)&255)<<8
@@ -27,15 +34,20 @@ window.OrbitNature=(()=>{
   }
 
   // Glints are long and dim in the distance and break into shorter pulses nearby.
-  const spark=canvas(80,18)
-  const lens=spark.getContext('2d')
-  lens.scale(1,.225)
-  const shine=lens.createRadialGradient(40,40,0,40,40,40)
-  shine.addColorStop(0,'#fffbdb')
-  shine.addColorStop(.21,'#ffdecca8')
-  shine.addColorStop(1,'#ffecd600')
-  lens.fillStyle=shine;lens.fillRect(0,0,80,80)
+  let spark
+  function makeSpark(){
+    const el=canvas(80,18)
+    const lens=el.getContext('2d')
+    lens.scale(1,.225)
+    const shine=lens.createRadialGradient(40,40,0,40,40,40)
+    shine.addColorStop(0,'#fffbdb')
+    shine.addColorStop(.21,'#ffdecca8')
+    shine.addColorStop(1,'#ffecd600')
+    lens.fillStyle=shine;lens.fillRect(0,0,80,80)
+    return el
+  }
   function ripples(c,t,moon){
+    spark??=makeSpark()
     const count=moon?239:162
     for(let i=0;i<count;i++){
       const depth=values[i],phase=values[i+250]*tau
@@ -232,10 +244,21 @@ window.OrbitNature=(()=>{
   }
 
   const scenes={sakura:spring,moonsea:tide,lanterns:valley}
-  return (key,c,t)=>{
+  function draw(key,c,t){
     if(!Object.hasOwn(scenes,key))return
+    values??=lattice()
     c.save()
     scenes[key](c,t)
     c.restore()
   }
+  draw.release=key=>{
+    if(key==='moonsea')foam=null
+    if(key==='sakura')flowers=foliage=null
+    if(key==='lanterns')clouds=glow=null
+    if(!foam&&!flowers){
+      spark=null
+      if(!clouds)values=null
+    }
+  }
+  return draw
 })()

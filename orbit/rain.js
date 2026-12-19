@@ -10,7 +10,7 @@ window.OrbitRain=(()=>{
   const axis=841
   const lens=z=>9.6/max(.62,z)
   const blue='#68e9ff',white='#e1fbff',red='#ff3919'
-  const profiles=new Map()
+  let profiles,shapes,beams
 
   function halo(c,tint,x,y,w,h,strength){
     if(!profiles.has(tint)){
@@ -39,7 +39,6 @@ window.OrbitRain=(()=>{
     stops.forEach((color,i)=>g.addColorStop(i/(stops.length-1),color))
     return g
   }
-  const shapes=new Map()
   function fill(c,shape,color){
     if(!shapes.has(shape))shapes.set(shape,new Path2D(shape))
     c.fillStyle=color
@@ -60,7 +59,6 @@ window.OrbitRain=(()=>{
     }
     return el
   }
-  const beams=new Map()
   function reflection(c,tint,scale,x,y,t){
     if(!beams.has(tint))beams.set(tint,glints(tint))
     c.save()
@@ -206,7 +204,10 @@ window.OrbitRain=(()=>{
     c.restore()
   }
 
-  return function OrbitRain(c,time){
+  function draw(c,time){
+    profiles??=new Map()
+    shapes??=new Map()
+    beams??=new Map()
     c.save()
     c.globalCompositeOperation='lighter'
     const pulse=.53+.19*sin(2*time)+.08*sin(5*time)
@@ -224,4 +225,6 @@ window.OrbitRain=(()=>{
     for(const t of [outbound+12,outbound])vehicle(c,distance(t),time,false)
     for(const t of [incoming-16,incoming])vehicle(c,distance(16-t),time,true)
   }
+  draw.release=()=>{profiles=shapes=beams=null}
+  return draw
 })()

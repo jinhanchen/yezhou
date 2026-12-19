@@ -49,20 +49,27 @@
       rgb.slice(2, 5).every(n => Number(n) <= 255))
   }
 
+  const base64 = new Uint8Array(128)
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/') base64[c.charCodeAt(0)] = 1
+
   function image(value, type, limit) {
     if (value === '') return
     const error = '图标必须为 1 MB 以内的 PNG，壁纸必须为 8 MB 以内的 JPEG。'
     const prefix = 'data:image/' + type + ';base64,'
     check(typeof value === 'string' && value.startsWith(prefix), error)
     const encoded = value.slice(prefix.length)
-    check(encoded.length <= Math.ceil(limit / 3) * 4 && encoded.length % 4 === 0 &&
-      /^[\da-z+/]+={0,2}$/i.test(encoded), error)
-    let bytes
-    try { bytes = atob(encoded) } catch { throw new Error(error) }
-    check(bytes.length <= limit, error)
+    // 校验整段 Base64 的字符、填充及字节数。只需解码头尾即可检查格式和尺寸。
+    const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0
+    const length = encoded.length / 4 * 3 - padding
+    check(encoded.length % 4 === 0 && length > 0 && length <= limit, error)
+    for (let i = 0, n = encoded.length - padding; i < n; i++) {
+      if (!base64[encoded.charCodeAt(i)]) throw new Error(error)
+    }
+    const bytes = atob(encoded.slice(0, 32))
+    const end = atob(encoded.slice(-16))
     if (type === 'png') {
       check(bytes.startsWith('\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR') &&
-        bytes.endsWith('IEND\xae\x42\x60\x82'), error)
+        end.endsWith('IEND\xae\x42\x60\x82'), error)
       for (const offset of [16, 20]) {
         const size = bytes.slice(offset, offset + 4)
         check(size.startsWith('\0\0'), error)
@@ -70,7 +77,7 @@
         check(pixels > 0 && pixels <= 4096, '图标边长不能超过 4096 像素。')
       }
     } else {
-      check(bytes.startsWith('\xff\xd8\xff') && bytes.endsWith('\xff\xd9'), error)
+      check(bytes.startsWith('\xff\xd8\xff') && end.endsWith('\xff\xd9'), error)
     }
   }
 
@@ -160,6 +167,21 @@
     return -1
   }
 
+  // 同页移动时释放自己的占位。交换位置也要检查双方的完整矩形。
+  function moveStart(page, widget, slot) {
+    const frame = frameOf(widget)
+    const target = page.items.find(x => x.slot === slot) || page.folders?.find(x => x.slot === slot) ||
+      page.widgets.find(x => x.slot === slot)
+    if (!target || target === widget) return resizeStart(page, {id: widget.id, slot}, frame)
+    const dest = frameSlots(slot, frame)
+    const back = frameSlots(widget.slot, frameOf(target))
+    if (!dest.length || !back.length) return -1
+    const used = occupied(page, 72, widget.id)
+    for (const n of frameSlots(slot, frameOf(target))) used.delete(n)
+    for (const n of dest) if (used.has(n)) return -1
+    return back.every(n => !used.has(n) && !dest.includes(n)) ? slot : -1
+  }
+
   function normalizeFolder(folder) {
     check(folder.items.length <= folderLimit, '一个文件夹最多放 500 个网站。')
     folder.items.forEach((site, i) => { site.slot = i })
@@ -215,12 +237,19 @@
     const folderIds = new Set()
     const widgetIds = new Set()
     let remaining = 32 * MiB
-    function text(str, max, optional = false) {
-      check(typeof str === 'string' && str.length <= max && (optional || str.trim()) && !controls.test(str),
-        '名称、网址或图片字段为空、过长或包含无效字符。')
+    function count(str) {
       remaining -= str.length
       check(remaining >= 0, '备份内容超过 32 MB。')
       return str
+    }
+    function text(str, max, optional = false) {
+      check(typeof str === 'string' && str.length <= max && (optional || str.trim()) && !controls.test(str),
+        '名称、网址或图片字段为空、过长或包含无效字符。')
+      return count(str)
+    }
+    function picture(str, type, limit) {
+      image(str, type, limit)
+      return count(str)
     }
     function unique(id, ids) {
       check(/^[a-z\d_-]+$/i.test(text(id, 96)) && !ids.has(id) &&
@@ -233,7 +262,7 @@
       unique(id, siteIds)
       text(name, 512)
       href(text(url, 8192))
-      image(text(icon, 2 * MiB, true), 'png', MiB)
+      picture(icon, 'png', MiB)
       check(!text(bg, 96, true) || color(bg), '图标背景色无效。')
       if (text(logo, 8192, true) && !color(logo)) {
         check(/^https?:\/\//i.test(logo), '原图标地址无效。')
@@ -266,8 +295,8 @@
           result.text = value.text
         } else if (kind === 'album') {
           result.photos = list(value.photos, 1, 9).map(src => {
-            image(text(src, MiB), 'jpeg', MiB / 2)
-            return src
+            check(src !== '')
+            return picture(src, 'jpeg', MiB / 2)
           })
         } else if (kind === 'alarm') {
           check(typeof value.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.time)
@@ -330,7 +359,7 @@
       ['chatgpt', 'deepseek', 'gemini'].includes(ai) &&
       typeof wall === 'string' && (wall === 'custom' || Object.values(walls).some(group => Object.hasOwn(group, wall))) &&
       typeof remember === 'boolean' && typeof newTab === 'boolean', '搜索、壁纸或打开方式设置无效。')
-    image(text(photo, 12 * MiB, true), 'jpeg', 8 * MiB)
+    picture(photo, 'jpeg', 8 * MiB)
     check(wall !== 'custom' || photo, '自定义壁纸缺少图片。')
     const prefs = { engine, ai, wall, photo, remember, newTab }
     check(Number.isInteger(transparency) && transparency >= 0 && transparency <= 100, '背景透明度应为 0 到 100 之间的整数。')
@@ -467,9 +496,15 @@
     return transact(seed)
   }
 
-  async function save(data, rev, prior = null, binding = null) {
+  async function saveSnapshot(data, rev, prior = null, binding = null) {
     check(Number.isSafeInteger(rev) && rev >= 0 && rev < Number.MAX_SAFE_INTEGER, '本地版本号无效。')
-    return transact(null, validate(data), rev, prior, 'current', binding)
+    const clean = validate(data)
+    const version = await transact(null, clean, rev, prior, 'current', binding)
+    return { data: clean, rev: version }
+  }
+
+  async function save(data, rev, prior = null, binding = null) {
+    return (await saveSnapshot(data, rev, prior, binding)).rev
   }
 
   async function previous() {
@@ -507,5 +542,5 @@
   }
 
   const launcher = (id, rev) => transact(null, null, rev, null, 'launcher:' + id)
-  globalThis.OrbitStore = Object.freeze({ dockLimit: 5, validate, href, claimTimer, releaseTimer, timerWindow, open, save, launcher, previous, bookmarks, free, frameLimit, frameOf, frameSlots, resizeStart, placeFolder, normalizeFolder, releaseSite, pageLimit, walls, transitions })
+  globalThis.OrbitStore = Object.freeze({ dockLimit: 5, validate, href, claimTimer, releaseTimer, timerWindow, open, save, saveSnapshot, launcher, previous, bookmarks, free, frameLimit, frameOf, frameSlots, resizeStart, moveStart, placeFolder, normalizeFolder, releaseSite, pageLimit, walls, transitions })
 })()
