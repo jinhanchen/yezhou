@@ -1,0 +1,24 @@
+# Keep exports, browser data and helper builds outside the repository.
+*.zip
+*.7z
+*.json
+!orbit/manifest.json
+*.html
+!orbit/index.html
+*.log
+*.exe
+*.dll
+*.pdb
+*.lnk
+*.binding
+*.pem
+*.key
+.env*
+.checks/
+node_modules/
+backups/
+downloads/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

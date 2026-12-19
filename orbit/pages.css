@@ -1,0 +1,114 @@
+/* 拖到页签可以立即松手，或稍停再选落点。切页时保留拖动源。 */
+.page.drag-origin{opacity:0;pointer-events:none}
+.drag-preview .page-grid.dragging .slot:empty{display:grid}
+#pages.drag-tabs button.over{
+  background:#97e9c933;outline:1px solid #baffea90;outline-offset:-1px;
+  box-shadow:inset 0 0 14px #97e9c926;color:#d7fff1
+}
+.drag-preview .slot.drop-cell{
+  outline:none;background:#97e9c92f;box-shadow:inset 0 0 0 1px #baffeaba
+}
+.drag-preview .drop-cell[data-drop-size]::after{
+  content:attr(data-drop-size);border-radius:12px;background:#0d2638d9;color:#caffec;
+  font:600 12px/1.4 system-ui;padding:4px 9px;pointer-events:none
+}
+.drag-preview .slot.drop-blocked,#pages.drag-tabs button.over.drop-blocked{
+  background:#ff946826;outline:1px solid #ffba94;outline-offset:-2px
+}
+#deck[data-edge]::after{
+  content:"›";position:absolute;top:50%;right:0;transform:translateY(-50%);
+  width:32px;height:80px;display:grid;place-items:center;pointer-events:none;
+  border-radius:40px 0 0 40px;background:#102637c7;color:var(--mint);
+  font:30px/1 system-ui;box-shadow:0 0 24px #9afbd83b
+}
+#deck[data-edge=left]::after{left:0;right:auto;transform:translateY(-50%) rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){
+  #deck[data-edge]::after{animation:edge-dwell .56s ease-out both}
+  @keyframes edge-dwell{from{opacity:.32;width:20px}to{opacity:1;width:40px}}
+}
+#panel:has(.page-options){width:min(988px,94vw)}
+#panel:has(.page-options) .pref-view{min-height:0}
+.page-options{container-type:inline-size}
+.page-options .pref-line{margin-bottom:12px}
+.page-strip{
+  display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 42px)/4);gap:14px;
+  padding:3px 0 10px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;
+  scrollbar-color:#a3bdc763 transparent
+}
+@container (width < 870px){.page-strip{grid-auto-columns:calc((100% - 28px)/3)}}
+@container (width < 650px){.page-strip{grid-auto-columns:calc((100% - 14px)/2)}}
+@container (width < 430px){.page-strip{grid-auto-columns:min(92%,290px)}}
+:is(.page-options,.drag-card) .row{
+  min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:0;
+  border-radius:16px;border:1px solid var(--line);background:#ffffff05;
+  transition:background .16s,border-color .16s
+}
+.page-options .row:hover{background:#ffffff09;border-color:#ffffff38}
+.page-options .row[aria-current=page]{background:#97e9c90d;border-color:#97e9c980}
+.page-edit{display:flex;flex-direction:column;align-items:stretch;padding:7px;gap:10px;border-radius:15px}
+.page-title{padding:0 5px;display:flex;align-items:center;gap:8px;font-weight:600;text-align:left}
+.page-title span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.page-title svg{width:15px;height:15px;color:var(--dim)}
+.page-edit:is(:hover,:focus-visible) .page-title svg,.row[aria-current=page] .page-title{color:var(--mint)}
+.page-foot{display:flex;align-items:center;padding:0 6px 6px 12px}
+.page-foot small{margin-right:auto;font-variant-numeric:tabular-nums}
+.page-foot .mini{color:var(--dim);background:none}
+.page-foot .mini:first-of-type svg{transform:rotate(180deg)}
+.page-foot .mini:enabled:hover{background:#ffffff10;color:white}
+.page-options .row button:focus-visible{outline-offset:-2px}
+
+/* 不缩放或截取正在浏览的页面，按同样的 12 × 6 槽位在本地重绘。 */
+.page-preview{
+  display:block;position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.7;
+  background:#081621;border-radius:10px;pointer-events:none;container-type:inline-size
+}
+.preview-wall,.preview-wall:after{position:absolute;inset:0;background:var(--ocean)}
+.preview-wall img{display:block;width:100%;height:100%;object-fit:cover}
+.preview-wall:after{content:"";background:linear-gradient(#0002,#0001 50%,#0005)}
+.page-preview:before,.page-preview:after{
+  content:"";position:absolute;left:28%;width:44%;top:3.8%;height:5.8%;border-radius:20px;
+  z-index:1;background:#f4fcfad1
+}
+.page-preview:after{inset:auto 36% 3.5%;width:auto;height:5%;background:#0d141ccc;box-shadow:0 0 0 .5px #ffffff5c}
+.preview-grid{
+  position:absolute;inset:12% 5%;display:grid;place-items:center;
+  grid-template:repeat(6,minmax(0,1fr))/repeat(12,minmax(0,1fr));--size:5.4cqw
+}
+.preview-grid .disc{box-shadow:0 .5px 1px #0004}
+.preview-grid .disc-face{mask-image:none;border-radius:50%}
+.preview-folder,.preview-widget{
+  display:grid;width:var(--size);height:var(--size);border-radius:25%;
+  background:#637d89de;place-items:center;grid-template:repeat(2,1fr)/repeat(2,1fr)
+}
+.preview-folder .disc{--size:2.1cqw}
+.preview-folder.dense{grid-template:repeat(3,1fr)/repeat(3,1fr)}
+.preview-folder.dense .disc{--size:1.45cqw}
+.preview-widget{grid-template:auto/auto;width:90%;height:85%;font-size:2cqw}
+
+.page-handle{position:relative;user-select:none;-webkit-user-drag:none}
+:is(#pages,.page-strip) .page-handle,.page-handle .page-edit{cursor:grab}
+.page-handle img{-webkit-user-drag:none}
+.sorting-pages{cursor:grabbing;overflow-anchor:none}
+.sorting-pages .page-handle,.sorting-pages .page-handle *{pointer-events:none}
+:is(#pages,.page-strip).sorting-pages .page-handle{
+  transition:translate .21s cubic-bezier(.22,1,.36,1),opacity .13s,background .13s
+}
+:is(#pages,.page-strip).sorting-pages .dragging-page{
+  opacity:.43;color:#e1fff6;background:#a2f5da36;
+  box-shadow:inset 0 0 0 1px #b8fbe235
+}
+/* 浮层在浏览器顶层跟随指针，位置始终直接更新，只有内容带轻微抬起动画。 */
+.page-drag-ghost,.page-drag-ghost *{pointer-events:none!important}
+.page-drag-ghost{
+  position:fixed;inset:0 auto auto 0;overflow:visible;margin:0;border:0;padding:0;
+  color:#f4fffb;background:none;will-change:transform;user-select:none
+}
+.page-drag-ghost>*{
+  box-sizing:border-box;width:100%;height:100%;white-space:nowrap;
+  box-shadow:0 5px 16px #02111448,0 1px 4px #03191f38,inset 0 0 0 1px #ffffff54;
+  animation:page-lift .16s cubic-bezier(.22,1,.36,1)
+}
+@keyframes page-lift{from{opacity:.74;scale:.94}}
+.drag-tab>button{border-radius:50px;gap:.46em;background:#bdf5e4;color:#113c38}
+.drag-tab span{max-width:7em;overflow:hidden;text-overflow:ellipsis}
+.drag-card>.row{background:#192e38;border-color:#abf3db99}

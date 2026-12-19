@@ -1,0 +1,130 @@
+/* 编辑面板、桌面与导览页缩略图共用相同的时钟。 */
+.clock-face{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;overflow:hidden;container-type:size;
+  border-radius:18%;font-variant-numeric:tabular-nums;color:#f5fffc;
+  background:radial-gradient(ellipse at 17% 0,#263f4f,#11212f 70%,#0f1d2a);
+  box-shadow:inset 0 0 0 1px #ffffff14;line-height:1
+}
+.clock-face>.clock-dial{
+  position:absolute;top:5%;left:50%;translate:-50% 0;width:56cqmin;height:56cqmin;
+  stroke-linecap:round;fill:none;overflow:visible
+}
+.clock-bezel{fill:#152531;stroke:#ffffff24;stroke-width:1.2}
+.tick-minor{stroke:#8396a6;stroke-width:.85}
+.tick-major{stroke:#fff;stroke-width:1.65}
+.clock-dial text{fill:#dfedf5;font:600 11px "Segoe UI",sans-serif}
+.clock-dial .art-hour{stroke:#f6fcff;stroke-width:4.8}
+.clock-dial .art-minute{stroke:#f6fcff;stroke-width:3.2}
+.clock-second{stroke:#ff9f63;stroke-width:1.25}
+.clock-pin{fill:#ffa96e}
+.clock-face:not([data-mode=clock]) .clock-second{display:none}
+.clock-face b,.clock-face small{
+  position:absolute;white-space:nowrap;line-height:1.12;letter-spacing:-.035em;
+  font:600 22cqmin/1.12 "Segoe UI",sans-serif;top:62%;left:50%;translate:-50% 0
+}
+.clock-face small{
+  color:#a2ebd1;top:88%;font:500 8cqmin/1 "Microsoft YaHei UI",sans-serif;letter-spacing:.04em
+}
+.clock-face.off small{color:#bac9d0}
+.clock-face[data-style=analog]:not([data-mode=timer]) .clock-dial{
+  width:92cqmin;height:92cqmin;top:50%;translate:-50% -50%
+}
+.clock-face[data-style=analog]:not([data-mode=timer]) b,
+.clock-face:not([data-style=both]):not([data-mode=timer]) small{display:none}
+.clock-face[data-style=digital]:not([data-mode=timer]) b{top:50%;translate:-50% -50%;font-size:min(32cqw,62cqh)}
+.clock-face.blocked small{
+  display:block!important;z-index:1;top:auto;bottom:5%;color:#ffcb94;
+  font-size:clamp(9px,8cqmin,16px);background:#4d2d20ed;padding:.35em .6em;border-radius:1em
+}
+@container (aspect-ratio > 1.5){
+  .clock-face[data-style=both]>.clock-dial{top:10%;left:27%;width:80cqh;height:80cqh}
+  .clock-face[data-style=both] b{top:26%;left:73%;font-size:min(17cqw,37cqh)}
+  .clock-face[data-style=both] small{top:69%;left:73%;font-size:12cqh}
+}
+@container (aspect-ratio < .78){
+  .clock-face[data-style=both]>.clock-dial{top:16%;width:min(83cqw,44cqh);height:min(83cqw,44cqh)}
+  .clock-face[data-style=both] b{font-size:min(28cqw,16cqh)}
+  .clock-face[data-style=both] small{font-size:11cqw;top:81%}
+}
+.clock-face[data-mode=timer]>.clock-dial{top:50%;translate:-50% -50%;width:88cqmin;height:88cqmin}
+.timer-track,.timer-arc{stroke-width:4.5;stroke:#425561}
+.timer-arc{stroke:#9beed2}
+.clock-face[data-mode=timer] b{top:50%;translate:-50% -50%;font-size:22cqmin}
+.clock-face[data-mode=timer].long-time b{font-size:15cqmin}
+.clock-face[data-mode=timer] small{top:66%;font-size:8cqmin}
+.clock-face[data-mode=timer].expired :is(b,small){color:#ffbc87}
+.countdown-slot{container:timer / size}
+.countdown-slot .clock-face[data-style=analog]>.clock-dial{top:39%;width:70cqmin;height:70cqmin}
+.countdown-slot .clock-face[data-mode=timer] b{top:39%;font-size:18cqmin}
+.countdown-slot .clock-face.long-time b{font-size:12.6cqmin}
+.countdown-slot .clock-face[data-mode=timer] small{top:51%;font-size:7cqmin}
+.countdown-slot .clock-face[data-style=digital] b{font-size:min(32cqw,34cqh)}
+.countdown-slot .clock-face.long-time[data-style=digital] b{font-size:min(21cqw,34cqh)}
+.countdown-slot .clock-face[data-style=digital] small{top:60%;font-size:8cqmin}
+.countdown-slot .clock-face.blocked small{bottom:auto}
+.timer-controls{
+  position:absolute;display:flex;align-items:center;justify-content:center;gap:5cqmin;
+  bottom:calc(var(--pad) + 5%);z-index:1;font:550 clamp(10px,7cqmin,17px)/1 "Microsoft YaHei UI",sans-serif
+}
+.timer-controls button{height:clamp(18px,16cqmin,36px);background:#ffffff20;border-radius:25px;transition:background-color .16s,scale .17s}
+.timer-controls .timer-toggle{padding:0 .95em;background:#a6f0d8;color:#103e34}
+.timer-controls .timer-reset{aspect-ratio:1}
+.timer-reset svg{width:65%;height:65%}
+.timer-controls .timer-toggle:hover{background:#d3ffef}
+.timer-reset:hover{background:#ffffff45}
+.timer-controls button:active{scale:.93}
+@container timer (width < 110px) or (height < 100px){
+  .timer-controls{gap:3px;bottom:calc(var(--pad) + 3%)}
+  .timer-controls .timer-toggle{padding:0 .48em}
+  .countdown-slot .clock-face[data-mode=timer]:not(.blocked) small{display:none}
+  .countdown-slot .clock-face[data-mode=timer] b{top:34%}
+  .countdown-slot .clock-face[data-style=analog]>.clock-dial{top:34%;width:62cqmin;height:62cqmin}
+  .countdown-slot .clock-face.blocked small{top:46%;padding:.12em .32em}
+}
+#panel:has(.widget-form[data-kind=alarm]){width:min(484px,94vw)}
+#panel .widget-form[data-kind=alarm]{gap:15px}
+.widget-form[data-kind=alarm] .widget-name{--size:52px;gap:13px}
+.widget-form[data-kind=alarm] .widget-name .clock-face{border-radius:13px}
+.clock-modes,.clock-looks,.timer-fields,.timer-presets{display:flex;gap:8px}
+.clock-modes{padding:4px;background:#06141da3;border:1px solid #ffffff0d;border-radius:14px;gap:4px}
+.clock-modes button{flex:1;height:33px;font-size:14px;color:#b5c8d2;border-radius:10px}
+.clock-modes button[aria-pressed=true]{background:#294850;color:#b2ffe2;box-shadow:0 1px 5px #0002}
+.clock-modes button:hover{color:white}
+.clock-looks{gap:11px}
+.clock-choice{
+  flex:1;min-width:0;flex-direction:column;padding:7px 6px 9px;
+  border-radius:17px;border:1px solid #bacfdb27;color:#b5c7d2;font-size:13px;
+  background:#08151c55;transition:border-color .18s,transform .2s
+}
+.clock-choice .clock-face{width:100%;height:clamp(72px,12vh,112px);border-radius:12px;filter:none}
+.clock-choice[aria-pressed=true]{border-color:#99e9ce;color:#adf3d8;background:#6bdcb30a}
+.clock-choice:hover{border-color:#a7e9d890;transform:translateY(-2px)}
+#panel .clock-choice small,#panel .widget-name .clock-face small{font-size:8cqmin}
+.clock-daily{display:grid;grid-template-columns:1fr auto;align-items:end;gap:22px}
+#panel .clock-daily .option{height:50px;gap:10px;white-space:nowrap}
+.widget-form[data-mode=clock] .widget-extra{display:none}
+.widget-form[data-kind=alarm] .widget-extra small{font-size:12px!important;line-height:1.55}
+.timer-fields label{flex:1;min-width:0;text-align:center;color:#b2c6d1}
+#panel .timer-fields input[type=number]{
+  appearance:textfield;text-align:center;font:600 24px/1.15 "Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;padding:9px 3px
+}
+.timer-fields input::-webkit-inner-spin-button{display:none}
+.timer-presets{margin-top:13px;gap:6px}
+.timer-presets button{
+  flex:1;background:#ffffff09;color:#c6d4da;border:1px solid var(--stroke);border-radius:20px;
+  padding-block:6px;white-space:nowrap;font-size:13px
+}
+.timer-presets button:hover,.timer-presets button[aria-pressed=true]{background:#91efd01c;color:#aff4dc;border-color:#8fdec480}
+@media(max-width:420px){
+  .clock-looks{gap:6px}
+  .clock-choice{padding:5px}
+  .clock-modes button,.timer-presets button{font-size:12px}
+  .clock-daily{gap:9px}
+  #panel .clock-daily input[type=time]{font-size:19px}
+}
+@media(max-height:740px){
+  #panel .widget-form[data-kind=alarm]{gap:10px}
+  .clock-choice .clock-face{height:72px}
+}

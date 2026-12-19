@@ -1,0 +1,44 @@
+.map-slot{
+  container:map-card / size;
+  --map-edge:clamp(4px,5cqmin,12px);
+  --map-control:clamp(18px,25cqmin,34px)
+}
+.map-slot .widget-map{overflow:hidden;background:#edf0ee}
+.map-slot .widget-map>.map-drawing{
+  position:absolute;inset:0;width:100%;height:100%;overflow:hidden;
+  transition:transform .45s cubic-bezier(.22,1,.36,1)
+}
+.map-slot .widget-map>.map-compass{
+  position:absolute;top:50%;left:50%;width:clamp(20px,24cqmin,52px);height:auto;
+  padding:clamp(2px,2cqmin,4px);background:#fff;border-radius:50%;
+  transform:translate(-50%,-50%) rotate(32deg);
+  box-shadow:0 2px 9px #17456838,0 0 0 1px #255b9122;
+  transition:transform .38s cubic-bezier(.22,1,.36,1)
+}
+.map-slot .widget-tile:is(:hover,:focus-visible) .map-drawing{transform:scale(1.045)}
+.map-slot .widget-tile:is(:hover,:focus-visible) .map-compass{transform:translate(-50%,-50%) rotate(8deg)}
+.map-slot .map-status,.map-locate,.map-close{
+  position:absolute;border-radius:999px;white-space:nowrap;
+  font-size:clamp(10px,9cqmin,14px);font-weight:600;line-height:1.2;text-shadow:none
+}
+.map-slot .map-status{
+  top:var(--map-edge);left:var(--map-edge);padding:.34em .62em;
+  color:#263d50;background:#fffffff0;box-shadow:0 1px 5px #1a436215
+}
+.map-locate,.map-close{
+  height:var(--map-control);box-shadow:0 2px 6px #123e692b;
+  background:#123d67;color:white;transition:background .18s,transform .18s
+}
+.map-locate{bottom:calc(var(--pad) + var(--map-edge));left:calc(var(--pad) + var(--map-edge));padding-inline:.95em}
+.map-close{top:calc(var(--pad) + var(--map-edge));right:calc(var(--pad) + var(--map-edge));width:var(--map-control)}
+.map-close svg{width:65%;height:65%;stroke-linecap:round}
+.map-locate:hover,.map-close:hover{background:#155895;transform:translateY(-1px)}
+.map-locate:active,.map-close:active{transform:scale(.94)}
+.map-live:empty{display:none}
+.map-live{position:absolute;inset:var(--pad);overflow:hidden;border-radius:var(--radius);background:#edf0ee}
+.map-live iframe{display:block;width:100%;height:100%;border:none}
+.editing .map-slot :is(.map-locate,.map-close,.map-live){display:none}
+@container map-card (height < 100px){
+  .map-slot .map-status{padding:1px 4px}
+  .map-slot .map-locate{padding-inline:.58em}
+}

@@ -1,0 +1,59 @@
+Orbit 摄影壁纸
+
+来源为 Unsplash。以下为每张照片的原图链接。扩展只加载本地副本。
+Unsplash License　https://unsplash.com/license
+
+大图使用 3840 像素宽的 WebP 文件，图库使用同一照片的 360 像素宽缩略图。
+动效「流星雨」「极光夜」「萤火森林」「湖畔飘雪」依次使用雪峰星河、极光松林、林间落日、雪山长湖。
+
+日照金山　wallpapers/summit.webp
+https://images.unsplash.com/photo-1493246507139-91e8fad9978e
+
+极光松林　wallpapers/boreal.webp
+https://images.unsplash.com/photo-1483347756197-71ef80e95f73
+
+京都暮色　wallpapers/kyoto.webp
+https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e
+
+翡翠湖　wallpapers/alpine.webp
+https://images.unsplash.com/photo-1501785888041-af3ef285b470
+
+雪峰星河　wallpapers/milky.webp
+https://images.unsplash.com/photo-1519681393784-d120267933ba
+
+林间落日　wallpapers/woods.webp
+https://images.unsplash.com/photo-1511497584788-876760111969
+
+霓虹街角　wallpapers/neon.webp
+https://images.unsplash.com/photo-1519608487953-e999c86e7455
+
+粉沙海岸　wallpapers/shore.webp
+https://images.unsplash.com/photo-1507525428034-b723cf961d3e
+
+花海晚霞　wallpapers/petals.webp
+https://images.unsplash.com/photo-1532274402911-5a369e4c4bb5
+
+雪山长湖　wallpapers/ice.webp
+https://images.unsplash.com/photo-1465056836041-7f43ac27dcb5
+
+红岩荒原　wallpapers/mesa.webp
+https://images.unsplash.com/photo-1509316785289-025f5b846b35
+
+静态地球　earth.webp
+https://images.unsplash.com/photo-1451187580459-43490279c0fa
+
+新增动态壁纸
+
+以下五张底图由 OpenAI ImageGen 生成，尺寸为 1672 × 941 像素。动效由扩展在本机绘制。
+
+樱风古塔　wallpapers/sakura.webp
+霓虹夜雨　wallpapers/raincity.webp
+鲸游深蓝　wallpapers/whale.webp
+云海天灯　wallpapers/lanterns.webp
+银月潮汐　wallpapers/moonsea.webp
+
+动态场景
+
+霓虹夜雨的空街底图由 ImageGen 补全，见 wallpapers/raincity-clear.webp。汽车、灯光和倒影由扩展绘制。
+鲸游深蓝的海水背景由 ImageGen 补全，鲸鱼用 WebGL 分关节渲染成 1664 × 936、30 帧每秒的无声循环片段，见 wallpapers/whale-swim.webm。鱼群、光束和气泡在播放时绘制。
+花枝、湖光、云雾、海浪等细节由扩展绘制。切换到后台或启用减少动画时停止播放。

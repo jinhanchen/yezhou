@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; frame-src https://www.openstreetmap.org/export/embed.html; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>页舟</title>
+<link rel="icon" type="image/png" sizes="16x16" href="orbit16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="orbit32.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="folders.css">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="widgets.css">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="clock.css">
+<script src="initial.js" defer></script>
+<script src="model.js" defer></script>
+<script src="migrate.js" defer></script>
+<script src="favicon.js" defer></script>
+<script src="merge.js" defer></script>
+<script src="folders.js" defer></script>
+<script src="pages.js" defer></script>
+<script src="clock.js" defer></script>
+<script src="widgets.js" defer></script>
+<script src="extras.js" defer></script>
+<script src="turns.js" defer></script>
+<script src="nature.js" defer></script>
+<script src="rain.js" defer></script>
+<script src="motion.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<!-- 静态矢量原稿。只克隆所选图案，正文和照片由组件本身渲染。 -->
+<svg class="widget-palette" aria-hidden="true" width="0" height="0">
+  <defs>
+    <linearGradient id="wa-sea" x2=".35" y2="1"><stop stop-color="#71eed7"/><stop offset="1" stop-color="#058d9c"/></linearGradient>
+    <linearGradient id="wa-gold" x2=".1" y2="1"><stop stop-color="#ffe778"/><stop offset="1" stop-color="#ffae28"/></linearGradient>
+    <linearGradient id="wa-red" x2=".25" y2="1"><stop stop-color="#ff9574"/><stop offset=".53" stop-color="#ff5b52"/><stop offset="1" stop-color="#cc273c"/></linearGradient>
+    <linearGradient id="wa-paper" x2="0" y2="1"><stop stop-color="#fffef8"/><stop offset="1" stop-color="#ffedbd"/></linearGradient>
+    <linearGradient id="wa-sky" x2="0" y2="1"><stop stop-color="#61c7ff"/><stop offset="1" stop-color="#4363de"/></linearGradient>
+    <linearGradient id="wa-screen" x2=".85" y2="1"><stop stop-color="#82f1fc"/><stop offset=".52" stop-color="#5081ff"/><stop offset="1" stop-color="#5944b5"/></linearGradient>
+    <linearGradient id="wa-metal" x2=".1" y2="1"><stop stop-color="#fcffff"/><stop offset=".48" stop-color="#c1d2e0"/><stop offset="1" stop-color="#91a8c1"/></linearGradient>
+    <linearGradient id="wa-sunset" x2=".35" y2="1"><stop stop-color="#9477e9"/><stop offset=".55" stop-color="#ff859e"/><stop offset="1" stop-color="#ffd391"/></linearGradient>
+  </defs>
+</svg>
+<template id="widget-art">
+  <svg viewBox="0 0 80 80" data-art="note">
+    <rect x="6" y="10" width="68" height="67" rx="13" fill="#dc9127"/>
+    <rect x="6" y="7" width="68" height="66" rx="13" fill="url(#wa-gold)"/>
+    <path d="M6 24h68v34L58 74H19Q6 74 6 61Z" fill="url(#wa-paper)"/>
+    <path class="art-lines" d="M18 37h44M18 48h35M18 59h21" stroke="#c98f42" stroke-width="3.7" stroke-linecap="round"/>
+    <path d="M58 74V64Q58 58 64 58h10Z" fill="#ffd063"/>
+    <path d="M21 8v8M40 8v8M59 8v8" stroke="#ac6327" stroke-width="8" stroke-linecap="round"/>
+    <path d="M21 5v9M40 5v9M59 5v9" stroke="#fff9d9" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+  <svg viewBox="0 0 80 80" data-art="alarm">
+    <g class="art-clock">
+      <path d="M23 63 16 74M57 63l7 11M20 18l5 6m35-6-5 6" stroke="#c6dce2" stroke-width="6" stroke-linecap="round"/>
+      <path d="M5 28A15 15 0 0 1 29 9ZM75 28A15 15 0 0 0 51 9Z" fill="url(#wa-red)" stroke="#ffb295" stroke-width="1.2"/>
+      <circle cx="40" cy="42" r="32" fill="url(#wa-red)"/>
+      <circle cx="40" cy="42" r="26" fill="#fff9eb" stroke="#b83240" stroke-width="1.6"/>
+      <path d="M40 20v3m0 38v3M18 42h3m38 0h3" stroke="#93a0ae" stroke-width="3" stroke-linecap="round"/>
+      <g stroke="#193342" stroke-width="4.3" stroke-linecap="round">
+        <path class="art-hour" d="M40 42V30"/><path class="art-minute" d="M40 42V25"/>
+      </g>
+      <circle cx="40" cy="42" r="3.6" fill="#f45b47"/>
+    </g>
+  </svg>
+  <svg viewBox="0 0 80 80" data-art="album">
+    <rect class="art-back" x="9" y="9" width="57" height="58" rx="10" fill="#8addfa" stroke="#d1f3ff" stroke-width="2"/>
+    <g class="art-print">
+      <rect x="15" y="12" width="58" height="61" rx="9" fill="#fff8f3"/>
+      <rect x="20" y="17" width="48" height="45" rx="5" fill="url(#wa-sunset)"/>
+      <circle cx="53" cy="31" r="7" fill="#ffefb8"/>
+      <path d="M20 48 34 33 60 62H25Q20 62 20 57Z" fill="#54408a"/>
+      <path d="m28 62 26-22 14 12v5q0 5-5 5Z" fill="#303a78"/>
+      <path d="M34 33 41 41 35 39 31 41 29 39Z" fill="#ffebf3"/>
+    </g>
+  </svg>
+  <svg viewBox="0 0 80 80" data-art="map">
+    <rect x="4" y="5" width="72" height="70" rx="16" fill="#fff2c7"/>
+    <path d="M4 21Q4 5 20 5h9l8 28L4 46ZM52 5h8Q76 5 76 21v20L47 30Z" fill="#89dd9f"/>
+    <path d="M4 56 36 42 70 70Q67 75 59 75H20Q4 75 4 59Z" fill="#7ed5f4"/>
+    <path d="M4 51 76 20M27 5l22 70M60 75 48 58 76 43" stroke="#fffdf5" stroke-width="6" fill="none"/>
+    <ellipse cx="40" cy="60" rx="11" ry="3.5" fill="#15576d" opacity=".25"/>
+    <g class="art-pin">
+      <path d="M40 60C35 53 21 41 21 28a19 19 0 0 1 38 0C59 41 45 53 40 60Z" fill="url(#wa-red)" stroke="#fff6ec" stroke-width="2.7"/>
+      <circle cx="40" cy="28" r="7.6" fill="#fff6ec"/>
+    </g>
+  </svg>
+  <svg viewBox="0 0 80 80" data-art="app">
+    <path d="M32 52h16l2 15 6 2v3H24v-3l6-2Z" fill="url(#wa-metal)"/>
+    <rect x="3" y="9" width="74" height="51" rx="9" fill="url(#wa-metal)"/>
+    <rect x="7" y="13" width="66" height="40" rx="5" fill="url(#wa-screen)"/>
+    <path d="M7 42Q18 24 43 31T73 20v28q0 5-5 5H12q-5 0-5-5Z" fill="#3453cc"/>
+    <path d="M7 47Q18 35 35 41T73 28v20q0 5-5 5H12q-5 0-5-5Z" fill="url(#wa-sky)"/>
+    <circle cx="40" cy="56.5" r="1.5" fill="#6584a6"/>
+    <path class="art-cursor" d="m44 32 27 15-10 3 9 13-7 5-9-14-7 8Z" fill="#f9ffff" stroke="#224679" stroke-width="2.7" stroke-linejoin="round"/>
+  </svg>
+</template>
+<template id="add-icons">
+  <svg class="add-site" viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="29" cy="29" r="26" fill="url(#wa-screen)"/>
+    <g fill="none" stroke="#ecfbff" stroke-width="2.35">
+      <ellipse cx="29" cy="29" rx="12" ry="24.7"/>
+      <path d="M4 29h50M8 15q21 8 42 0M8 43q21-8 42 0"/>
+      <circle cx="29" cy="29" r="25.3"/>
+    </g>
+    <path class="add-pointer" d="m33 30 28 13-11 4 8 11-6 4-8-12-7 8z" fill="white" stroke="#243967" stroke-linejoin="round" stroke-width="2.5"/>
+  </svg>
+  <svg class="add-widget" viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="3" y="3" width="26" height="26" rx="7" fill="url(#wa-gold)"/>
+    <path d="M3 11h26v11a7 7 0 0 1-7 7H10a7 7 0 0 1-7-7z" fill="url(#wa-paper)"/>
+    <path d="M9 16h14M9 21h8" fill="none" stroke="#de9f37" stroke-width="2.3" stroke-linecap="round"/>
+    <g class="add-clock">
+      <circle cx="48" cy="16" r="13.5" fill="url(#wa-sea)"/>
+      <path d="M48 8v8l6 3" fill="none" stroke="#fff" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <rect x="3" y="35" width="26" height="26" rx="7" fill="url(#wa-screen)"/>
+    <path d="M10 54v-5m6 5V42m6 12v-8" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="35" y="35" width="26" height="26" rx="7" fill="url(#wa-sunset)"/>
+    <path d="M48 56C29 44 45 38 48 45c3-7 19-1 0 11" fill="white"/>
+  </svg>
+</template>
+<div id="scenery" aria-hidden="true">
+  <img id="still" alt="" fetchpriority="high">
+  <canvas id="effects" hidden></canvas>
+</div>
+<header>
+  <button id="addWidget" type="button" hidden>添加小组件</button>
+  <div id="find">
+    <form id="search" role="search">
+      <button id="provider" type="button" aria-label="切换搜索引擎"></button>
+      <input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="搜索网站或网页，输入 ? 向 AI 提问" aria-label="搜索网站或网页">
+      <button id="submit" title="搜索" aria-label="搜索"></button>
+    </form>
+    <div id="results" hidden></div>
+  </div>
+  <div id="tools">
+    <button id="plus" type="button" aria-label="添加网站或小组件" aria-haspopup="menu" popovertarget="siteMenu"></button>
+    <button id="arrange" title="整理图标" aria-label="整理图标" aria-pressed="false"></button>
+    <button id="settings" title="设置与备份" aria-label="设置与备份"></button>
+  </div>
+</header>
+<p id="welcome" hidden><span>右上角 ＋ 添加网站或小组件</span><span>点铅笔整理图标</span><span>右键页签可新建导览页</span></p>
+<main id="deck"><div class="page" id="stage"><div class="page-grid" id="grid"></div></div></main>
+<footer>
+  <div class="page-bar">
+    <div class="page-rail">
+      <nav id="pages" aria-label="导览页"></nav>
+      <div class="page-append">
+        <button id="appendPage" type="button" aria-label="新建空白导览页"></button>
+      </div>
+    </div>
+    <div id="dock"></div>
+  </div>
+</footer>
+<dialog id="panel" aria-labelledby="panel-title">
+  <div id="panel-top"><h1 id="panel-title"></h1><button id="close" aria-label="关闭"></button></div>
+  <div id="panel-body"></div>
+  <div id="error" role="alert" hidden></div>
+</dialog>
+<div id="siteMenu" role="menu" popover></div>
+<div id="message" role="status" hidden></div>
+<noscript>请允许 JavaScript 运行，以显示本地导航。</noscript>
+</body>
+</html>
