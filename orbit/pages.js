@@ -55,7 +55,7 @@ window.OrbitDragPages=function({deck,tabs,make,fillGrid,selectTab,reduced,drop})
       reveal(to,edge)
     },tab?400:560)
   }
-  function start(index){
+  function start(index,memberDrag){
     from=shown=index
     origin=deck.querySelector('#stage')
     tabs.classList.add('drag-tabs')
@@ -65,6 +65,14 @@ window.OrbitDragPages=function({deck,tabs,make,fillGrid,selectTab,reduced,drop})
     document.addEventListener('dragleave',e=>{
       if(!e.relatedTarget)disarm()
     },options)
+    if(memberDrag){
+      const route=e=>memberDrag(e,shown)
+      // 快速甩到空格后可能只有一次 dragover，进入遮罩时就要让页面接管。
+      document.addEventListener('dragenter',route,options)
+      document.addEventListener('dragover',route,options)
+      document.addEventListener('drop',route,options)
+      return
+    }
     // 目标页网格外的留白也允许快捷放置。原页的留白仍然用于取消。
     function blank(e){
       if(!preview||e.target.closest('.slot'))return
@@ -78,13 +86,13 @@ window.OrbitDragPages=function({deck,tabs,make,fillGrid,selectTab,reduced,drop})
   function stop(){
     events?.abort()
     events=null
+    tabs.classList.remove('drag-tabs')
     if(preview)preview.inert=true
     disarm()
   }
   function restore(){
     if(!origin)return
     stop()
-    tabs.classList.remove('drag-tabs')
     if(preview){
       preview.remove()
       origin.inert=false

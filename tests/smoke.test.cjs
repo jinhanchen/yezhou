@@ -101,20 +101,52 @@ test('导出 JSON 保留文件夹和图标，书签 HTML 转义名称和网址',
   assert.ok(html.includes('ICON="' + icon + '"'))
 })
 
-test('移出文件夹优先填当前页，满页后移到下一页', () => {
+test('移出优先填本页，满页顺延，最后一个网站接替原文件夹', () => {
   const { pages } = initial()
   const [first] = pages
   pages.push({ ...first, id: 'second', items: [] })
   first.items = Array.from({ length: 70 }, (_, i) => site(i))
-  const children = [site(70), site(71)]
+  const children = [site(70), site(71), site(72)]
   store.placeFolder(first, { id: 'group', name: '示例', items: children }, 70)
   assert.equal(store.releaseSite(pages, 0, 'group', 'item-70'), 0)
   assert.equal(first.items.at(-1).slot, 71)
+  assert.deepEqual(first.folders[0].items.map(s => s.slot), [0,1])
   assert.equal(store.free(first), -1)
   assert.equal(store.releaseSite(pages, 0, 'group', 'item-71'), 1)
   assert.equal(pages[1].items[0].id, 'item-71')
   assert.equal(pages[1].items[0].slot, 0)
-  assert.equal(first.folders[0].items.length, 0)
+  assert.equal(first.folders?.length ?? 0, 0)
+  assert.deepEqual(first.items.find(s => s.slot === 70), {...site(72), slot:70})
+})
+
+test('指定空格与跨页释放保留网站资料和原位，不改变其他文件夹', () => {
+  const {pages} = initial()
+  const page = pages[0]
+  const photo = 'data:image/png;base64,' + fs.readFileSync(path.join(extension,'orbit16.png')).toString('base64')
+  const member = {...site(1), icon:photo, origin:'upload'}
+  const other = {id:'other', name:'其他', slot:1, items:[site(3)]}
+  page.folders = [other, {id:'group', name:'示例', slot:52, items:[site(0),member]}]
+  pages.push({...page, id:'second', folders:[], items:[site(5)]})
+  assert.equal(store.releaseSite(pages,0,'group','item-0',100,1,60), 1)
+  assert.deepEqual(page.folders, [other])
+  assert.deepEqual(page.items, [{...member,slot:52}])
+  assert.deepEqual(pages[1].items, [site(5),{...site(0),slot:60}])
+})
+
+test('拖放不覆盖大组件，满页不能再新建时保留文件夹和所有成员', () => {
+  const {pages} = initial()
+  const page = pages[0]
+  page.widgets = [{slot:0, span:4, name:'跨行组件'}]
+  page.folders = [{id:'group', name:'示例', slot:4, items:[site(0), site(1)]}]
+  assert.deepEqual(store.releaseTarget(pages,0,14), {to:0,slot:5})
+  assert.deepEqual(store.releaseTarget(pages,0,63), {to:0,slot:63})
+  for (let slot = 5; slot < 72; slot++) if (slot < 12 || slot > 15) page.items.push(site(slot))
+  const before = structuredClone(pages)
+  assert.throws(() => store.releaseSite(pages,0,'group','item-0',1), /上限/)
+  assert.deepEqual(pages, before)
+  assert.equal(store.releaseSite(pages,0,'group','item-0',2), 1)
+  assert.deepEqual(pages[1].items, [site(0)])
+  assert.equal(page.items.find(s => s.slot === 4).id,'item-1')
 })
 
 test('恢复布局拒绝重叠格位、非网页协议、程序路径和定位坐标', () => {

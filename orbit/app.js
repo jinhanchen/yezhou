@@ -571,16 +571,16 @@ function dragShortcut(e){
 }
 document.addEventListener('dragover',dragShortcut,true)
 document.addEventListener('drop',dragShortcut,true)
-function beginDrag(e,kind,id){
+function beginDrag(e,kind,id,folder=null){
   if(busy||drag||pageManager.sorting()){e.preventDefault();return}
   finishTurn()
   OrbitMerge.cancel()
   hideAppend()
   drag={kind,id,el:e.currentTarget,from:current}
-  if(kind==='shortcut'){
+  if(kind==='shortcut'||kind==='member'){
     closeMenu()
     e.dataTransfer.clearData()
-    drag.el.classList.add('unpinning')
+    if(kind==='shortcut')drag.el.classList.add('unpinning')
   }
   e.dataTransfer.effectAllowed=kind==='site'?'copyMove':'move'
   e.dataTransfer.setData('application/x-orbit',kind)
@@ -588,8 +588,13 @@ function beginDrag(e,kind,id){
     dock.classList.add('dock-ready')
     dock.classList.toggle('dock-full',data.dock.length>=store.dockLimit)
   }
-  const disc=(kind==='site'||kind==='shortcut')&&drag.el.querySelector('.disc')
+  const disc=(kind==='site'||kind==='shortcut'||kind==='member')&&drag.el.querySelector('.disc')
   if(disc)e.dataTransfer.setDragImage(disc,disc.offsetWidth/2,disc.offsetHeight/2)
+  if(kind==='member'){
+    drag.folder=folder
+    dragPages.start(current,memberDrag)
+    return
+  }
   if(kind!=='shortcut'){
     const item=data.pages[current][dragList(kind)].find(x=>x.id===id)
     drag.frame=store.frameOf(item)
@@ -602,9 +607,55 @@ function beginDrag(e,kind,id){
     dragPages.start(current)
   }
 }
+// 弹窗内松手不移出。越过弹窗边界才解除模态，保留源节点供原生拖动结束或取消。
+function memberDrag(e,shown){
+  if(drag?.kind!=='member')return
+  e.preventDefault()
+  e.stopPropagation()
+  e.dataTransfer.dropEffect='none'
+  const {clientX:x,clientY:y}=e
+  if(panel.open){
+    const r=panel.getBoundingClientRect()
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return
+    closePanel()
+    $grid.classList.add('dragging')
+  }
+  const el=document.elementFromPoint(x,y)
+  const tab=el?.closest('#pages button')
+  const index=tab?Array.prototype.indexOf.call(tabsBar.children,tab):shown
+  const cell=el?.closest('.slot')
+  const preferred=cell?Number(cell.dataset.slot):undefined
+  const {from,folder,id}=drag
+  const cancel=!tab&&(!deck.contains(el)||(index===from&&preferred===folder.slot))
+  if(cancel){
+    drag.target?.classList.remove('member-landing')
+    delete deck.dataset.release
+    return
+  }
+  const {to,slot}=store.releaseTarget(data.pages,index,preferred)
+  const create=to===data.pages.length
+  const blocked=create&&pageLimitReached()
+  if(!blocked)e.dataTransfer.dropEffect='move'
+  if(e.type==='drop'){
+    try{folders.dropMember(from,folder,id,index,preferred)}finally{endDrag()}
+    return
+  }
+  const target=to===shown?deck.querySelector('#grid [data-slot="'+slot+'"]'):tabsBar.children[to]
+  if(drag.target!==target){
+    drag.target?.classList.remove('member-landing')
+    drag.target=target
+  }
+  target?.classList.add('member-landing')
+  // 窄窗原页会收起空格，强行显示落点会把鼠标下的文件夹挤走。
+  if(create)deck.dataset.release=blocked?'请先腾出空位':'松手放入新页面'
+  else if(to===from&&shown===from&&matchMedia('(max-width:950px)').matches)deck.dataset.release='松手移到本页'
+  else delete deck.dataset.release
+}
 function dragList(kind){return {site:'items',folder:'folders',widget:'widgets'}[kind]}
 function endDrag(){
   if(!drag)return
+  drag.target?.classList.remove('member-landing')
+  delete deck.dataset.release
   if(drag.kind==='shortcut')drag.el.classList.remove('unpinning')
   dragPages.stop()
   if(!busy)dragPages.restore()
@@ -1077,6 +1128,7 @@ function showFolder(title,content,controls,onKey){
     controls.remove()
     panel.removeEventListener('keydown',onKey)
   }
+  return $('panel-title')
 }
 function closePanel(){
   flushPreferences()
@@ -1147,7 +1199,7 @@ function removeSite(original,from,source=null,back=closePanel){
     const next=clone(),page=next.pages[from]
     const lot=source?page.folders?.find(f=>f.id===source.id):page
     if(!removeOriginal(lot,original))return
-    if(source)store.normalizeFolder(lot)
+    if(source)store.afterMemberRemoved(page,lot)
     commit(next,'已删除网站',current,{focusFolder:source?.id})
   },back)
 }
@@ -1386,7 +1438,7 @@ function siteForm(original=null,from=current,source=null,section='all'){
       if(isEdit){
         const prev=location(next,initial)
         if(!removeOriginal(prev,original))return
-        if(source&&!same)store.normalizeFolder(prev)
+        if(source&&!same)store.afterMemberRemoved(next.pages[from],prev)
       }
       const lot=location(next,dest.value)
       if(to.page<0){

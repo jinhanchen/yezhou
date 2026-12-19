@@ -72,6 +72,28 @@
 #panel:has(.folder-browser:is([data-columns="0"],[data-columns="1"])){--columns:1}
 #panel:has(.folder-browser) #close{display:none}
 #panel:has(.folder-browser) #panel-top{padding-top:18px}
+#panel:has(.folder-browser) #panel-title{min-width:0;flex:1;line-height:34px}
+.folder-name{
+  display:block;width:100%;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  cursor:text;letter-spacing:inherit;text-decoration:underline dotted #b6e7dd64;text-underline-offset:5px
+}
+.folder-name:hover{color:var(--mint);text-decoration-color:currentColor}
+#panel #panel-title input.folder-name-input{
+  display:block;height:34px;padding:0 7px;line-height:1.2;letter-spacing:inherit;
+  background:#ffffff09;border-color:#97e9c980;box-shadow:0 0 0 3px #97e9c911;outline:none
+}
+.folder-link[draggable=true]{user-select:none}
+.folder-link[draggable=true]:active{cursor:grabbing}
+.page-grid.dragging .slot.member-landing:empty,#pages button.member-landing{
+  background:#b1dfff10;outline:1px dashed #c2e8ff82;outline-offset:-4px
+}
+#deck[data-release]::before{
+  content:attr(data-release);position:absolute;left:50%;bottom:12px;translate:-50% 0;z-index:3;
+  padding:7px 14px;border-radius:18px;background:#102637e6;color:#effaff;pointer-events:none;font-size:13px
+}
+@media(prefers-reduced-motion:no-preference){
+  .site.just-released .disc{animation:folder-in .28s cubic-bezier(.22,.8,.33,1)}
+}
 #panel:has(.folder-browser) #panel-body{padding-block:10px 16px}
 #panel:has(.folder-browser[data-columns="0"]) #panel-body{padding-block:0 18px}
 #panel-top .folder-edit{width:34px;height:34px;color:#c2d5db;border-radius:50%;background:#ffffff0d}

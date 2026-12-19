@@ -187,24 +187,41 @@
     folder.items.forEach((site, i) => { site.slot = i })
   }
 
-  // pages 是可见布局的副本。先找好空位再移出，空文件夹仍保留名称和位置。
-  function releaseSite(pages, index, folderId, siteId, maxPages = pageLimit) {
+  // 仅在成员移出后收尾。读入旧备份、改名以及换图标都不改变原有单项文件夹。
+  function afterMemberRemoved(page, folder) {
+    if (folder.items.length !== 1) return normalizeFolder(folder)
+    const [last] = folder.items
+    last.slot = folder.slot
+    page.folders = page.folders.filter(f => f !== folder)
+    page.items.push(last)
+    page.items.sort(bySlot)
+  }
+
+  function releaseTarget(pages, index, preferred) {
+    check(Number.isInteger(index) && index >= 0 && index < pages.length, '目标页不存在。')
+    if (Number.isInteger(preferred) && preferred >= 0 && preferred < 72 &&
+        !occupied(pages[index]).has(preferred)) return {to:index, slot:preferred}
+    for (let to = index; to < pages.length; to++) {
+      const slot = free(pages[to])
+      if (slot >= 0) return {to, slot}
+    }
+    return {to:pages.length, slot:0}
+  }
+
+  // 预览和提交共用选位逻辑。确认能放下再修改副本，原文件夹的位置留给最后一项。
+  function releaseSite(pages, index, folderId, siteId, maxPages = pageLimit, target = index, preferred) {
     const folder = pages[index]?.folders?.find(f => f.id === folderId)
     const member = folder?.items.findIndex(s => s.id === siteId)
     check(member != null && member >= 0, '找不到这个网站，请重新打开文件夹。')
-    let to = index
-    let vacancy = free(pages[to])
-    while (vacancy < 0 && to + 1 < pages.length) vacancy = free(pages[++to])
-    if (vacancy < 0) {
-      to = pages.length
+    const {to, slot} = releaseTarget(pages, target, preferred)
+    if (to === pages.length) {
       check(to < Math.min(maxPages, pageLimit), '已达到导览页上限，请先腾出空位。网站仍在文件夹内。')
       pages.push({id: crypto.randomUUID(), name: '新页面 ' + (to + 1), icon: 'pager-grid', items: [], widgets: []})
-      vacancy = 0
     }
     const dest = pages[to]
     const [site] = folder.items.splice(member, 1)
-    normalizeFolder(folder)
-    site.slot = vacancy
+    afterMemberRemoved(pages[index], folder)
+    site.slot = slot
     dest.items.push(site)
     dest.items.sort(bySlot)
     return to
@@ -542,5 +559,5 @@
   }
 
   const launcher = (id, rev) => transact(null, null, rev, null, 'launcher:' + id)
-  globalThis.OrbitStore = Object.freeze({ dockLimit: 5, validate, href, claimTimer, releaseTimer, timerWindow, open, save, saveSnapshot, launcher, previous, bookmarks, free, frameLimit, frameOf, frameSlots, resizeStart, moveStart, placeFolder, normalizeFolder, releaseSite, pageLimit, walls, transitions })
+  globalThis.OrbitStore = Object.freeze({ dockLimit: 5, validate, href, claimTimer, releaseTimer, timerWindow, open, save, saveSnapshot, launcher, previous, bookmarks, free, frameLimit, frameOf, frameSlots, resizeStart, moveStart, placeFolder, normalizeFolder, afterMemberRemoved, releaseTarget, releaseSite, pageLimit, walls, transitions })
 })()

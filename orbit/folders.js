@@ -53,9 +53,23 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
     }catch(err){fail(err)}
   }
 
+  function dropMember(from,folder,id,index,preferred){
+    try{
+      const next=clone()
+      const to=store.releaseSite(next.pages,from,folder.id,id,maxPages(),index,preferred)
+      const note=folder.items.length===2?'已移出，文件夹已解散':'已移至第 '+(to+1)+' 页'
+      commit(next,note,to,{dragged:true}).then(ok=>{
+        if(!ok)return
+        const site=document.querySelector('#grid .site[data-id="'+CSS.escape(id)+'"]')
+        site?.scrollIntoView({block:'nearest',inline:'nearest'})
+        site?.classList.add('just-released')
+      })
+    }catch(err){fail(err)}
+  }
+
   function open(folder){
     const n=pageIndex()
-    let arranging=false,saving=false,noticeTimer
+    let arranging=false,saving=false,noticeTimer,renaming
     const edit=mini('编辑文件夹','edit',toggle)
     edit.classList.add('folder-edit')
     const notice=make('span','folder-notice')
@@ -69,10 +83,47 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
     const browser=make('div','folder-browser',search,grid)
     browser.dataset.columns=Math.min(5,folder.items.length)
     browser.setAttribute('aria-keyshortcuts','/')
-    function toggle(){
+    function title(){
+      if(!arranging){heading.textContent=folder.name;return}
+      const name=action(folder.name,rename,'folder-name')
+      name.setAttribute('aria-label','重命名文件夹 '+folder.name)
+      heading.replaceChildren(name)
+    }
+    function rename(){
+      if(saving||renaming)return
+      const field=input(folder.name,'文件夹名称',128,true)
+      field.setAttribute('aria-label','文件夹名称')
+      field.className='folder-name-input'
+      function finish(cancel){
+        field.onblur=null
+        const name=field.value.trim()
+        title()
+        if(cancel||!name||name===folder.name)return
+        const next=clone()
+        next.pages[n].folders.find(f=>f.id===folder.id).name=name
+        renaming=commit(next,'已重命名文件夹',n,{keepContent:browser}).then(ok=>{
+          if(!ok||!browser.isConnected)return
+          folder=getPages()[n].folders.find(f=>f.id===folder.id)
+          title()
+        }).finally(()=>{renaming=null})
+      }
+      field.onblur=()=>finish(false)
+      field.onkeydown=e=>{
+        e.stopPropagation()
+        if(e.isComposing||!['Enter','Escape'].includes(e.key))return
+        e.preventDefault()
+        finish(e.key==='Escape')
+        heading.firstElementChild?.focus({preventScroll:true})
+      }
+      heading.replaceChildren(field)
+      field.focus()
+      field.select()
+    }
+    async function toggle(){
+      if(renaming)await renaming
       if(saving)return
-      if(!folder.items.length)return manage(folder)
       arranging=!arranging
+      title()
       edit.title=arranging?'完成整理':'编辑文件夹'
       edit.setAttribute('aria-label',edit.title)
       edit.setAttribute('aria-pressed',String(arranging))
@@ -82,16 +133,18 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
       list(true)
     }
     async function release(s,cell,button){
+      if(renaming)await renaming
       if(saving||!arranging||!cell.isConnected)return
       saving=true
       try{
         const next=clone()
         const to=store.releaseSite(next.pages,n,folder.id,s.id,maxPages())
         const message='已移至第 '+(to+1)+' 页'
-        const keepContent=folder.items.length>1?browser:null
+        const keepContent=folder.items.length>2?browser:null
         const saved=await commit(next,'「'+s.name+'」'+message,n,{keepContent})
-        if(!saved||!browser.closest('dialog[open]'))return
-        folder=getPages()[n].folders.find(f=>f.id===folder.id)
+        if(!saved||!keepContent||!browser.closest('dialog[open]'))return
+        folder=getPages()[n].folders?.find(f=>f.id===folder.id)
+        if(!folder)return
         const focused=button===document.activeElement
         const neighbor=cell.nextElementSibling||cell.previousElementSibling
         cell.remove()
@@ -101,6 +154,14 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
         notice.textContent=message
         noticeTimer=setTimeout(()=>notice.textContent='',1800)
       }catch(err){fail(err)}finally{saving=false}
+    }
+    function draggable(el,s){
+      el.draggable=true
+      el.ondragstart=e=>{
+        if(saving||renaming){e.preventDefault();return}
+        beginDrag(e,'member',s.id,folder)
+      }
+      el.ondragend=endDrag
     }
     function list(preserveScroll=false){
       const offset=preserveScroll?grid.scrollTop:0
@@ -113,6 +174,7 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
           const remove=mini('将「'+s.name+'」移出文件夹','close',()=>release(s,cell,remove))
           remove.className='folder-remove'
           cell.append(make('span','folder-icon',disc(s),remove),make('span','caption',s.name))
+          draggable(cell,s)
           grid.append(cell)
           continue
         }
@@ -120,6 +182,7 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
         a.className='folder-link'
         a.setAttribute('aria-label',s.name)
         a.append(disc(s),make('span','caption',s.name))
+        draggable(a,s)
         bindSiteMenu(a,s,n,folder)
         grid.append(a)
       }
@@ -128,7 +191,7 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
     }
     search.oninput=()=>list()
     list()
-    showFolder(folder.name,browser,controls,e=>{
+    const heading=showFolder(folder.name,browser,controls,e=>{
       if(e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!folder.items.length)return
       if(e.key==='/'&&e.target!==search){
         e.preventDefault()
@@ -246,7 +309,8 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
         const removed=f.items.filter(s=>!chosen.has(s.id))
         f.name=name.value.trim()
         f.items=Array.from(chosen,id=>members.get(id))
-        if(folder)store.normalizeFolder(f)
+        if(folder&&removed.length)store.afterMemberRemoved(target,f)
+        else if(folder)store.normalizeFolder(f)
         else store.placeFolder(target,f)
         for(const s of removed)returnSite(target,s)
         target.items.sort(bySlot)
@@ -257,5 +321,5 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
     show(folder?'编辑文件夹':'新建文件夹',form)
     name.focus()
   }
-  return {tile,open,manage,group,receive,dissolve}
+  return {tile,open,manage,group,receive,dissolve,dropMember}
 }
