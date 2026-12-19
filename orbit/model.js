@@ -197,10 +197,12 @@
     page.items.sort(bySlot)
   }
 
-  function releaseTarget(pages, index, preferred) {
+  function releaseTarget(pages, index, preferred, folder) {
     check(Number.isInteger(index) && index >= 0 && index < pages.length, '目标页不存在。')
     if (Number.isInteger(preferred) && preferred >= 0 && preferred < 72 &&
         !occupied(pages[index]).has(preferred)) return {to:index, slot:preferred}
+    // 旧版可能留下单项文件夹。主动移出时可复用原格，即使页面已满。
+    if (folder?.items.length === 1 && pages[index].folders?.includes(folder)) return {to:index, slot:folder.slot}
     for (let to = index; to < pages.length; to++) {
       const slot = free(pages[to])
       if (slot >= 0) return {to, slot}
@@ -213,14 +215,15 @@
     const folder = pages[index]?.folders?.find(f => f.id === folderId)
     const member = folder?.items.findIndex(s => s.id === siteId)
     check(member != null && member >= 0, '找不到这个网站，请重新打开文件夹。')
-    const {to, slot} = releaseTarget(pages, target, preferred)
+    const {to, slot} = releaseTarget(pages, target, preferred, folder)
     if (to === pages.length) {
       check(to < Math.min(maxPages, pageLimit), '已达到导览页上限，请先腾出空位。网站仍在文件夹内。')
       pages.push({id: crypto.randomUUID(), name: '新页面 ' + (to + 1), icon: 'pager-grid', items: [], widgets: []})
     }
     const dest = pages[to]
     const [site] = folder.items.splice(member, 1)
-    afterMemberRemoved(pages[index], folder)
+    if (folder.items.length) afterMemberRemoved(pages[index], folder)
+    else pages[index].folders = pages[index].folders.filter(f => f !== folder)
     site.slot = slot
     dest.items.push(site)
     dest.items.sort(bySlot)

@@ -133,6 +133,22 @@ test('指定空格与跨页释放保留网站资料和原位，不改变其他�
   assert.deepEqual(pages[1].items, [site(5),{...site(0),slot:60}])
 })
 
+test('旧单项文件夹仅在主动移出时解散，满页仍能原位释放，也能指定其他页', () => {
+  const seed = initial()
+  const home = seed.pages[0]
+  home.items = Array.from({length:71}, (_,i)=>site(i))
+  home.folders = [{id:'old', name:'旧文件夹', slot:71, items:[{...site(71), slot:0}]}]
+  const {pages} = store.validate(seed)
+  assert.equal(pages[0].folders[0].items.length,1)
+  assert.equal(store.releaseSite(pages,0,'old','item-71',1),0)
+  assert.equal(pages[0].folders?.length ?? 0,0)
+  assert.equal(pages[0].items.at(-1).slot,71)
+  const other = {id:'second', name:'第二页', icon:'pager-home', items:[], widgets:[]}
+  assert.equal(store.releaseSite([home,other],0,'old','item-71',2,1,30),1)
+  assert.deepEqual(other.items,[{...site(71),slot:30}])
+  assert.equal(home.folders?.length ?? 0,0)
+})
+
 test('拖放不覆盖大组件，满页不能再新建时保留文件夹和所有成员', () => {
   const {pages} = initial()
   const page = pages[0]

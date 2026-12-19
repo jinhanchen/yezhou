@@ -632,7 +632,7 @@ function memberDrag(e,shown){
     delete deck.dataset.release
     return
   }
-  const {to,slot}=store.releaseTarget(data.pages,index,preferred)
+  const {to,slot}=store.releaseTarget(data.pages,index,preferred,folder)
   const create=to===data.pages.length
   const blocked=create&&pageLimitReached()
   if(!blocked)e.dataTransfer.dropEffect='move'

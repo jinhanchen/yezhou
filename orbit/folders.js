@@ -57,7 +57,7 @@ window.OrbitFolders=function({contextMenu,make,disc,link,glyph,action,mini,submi
     try{
       const next=clone()
       const to=store.releaseSite(next.pages,from,folder.id,id,maxPages(),index,preferred)
-      const note=folder.items.length===2?'已移出，文件夹已解散':'已移至第 '+(to+1)+' 页'
+      const note=folder.items.length<=2?'已移出，文件夹已解散':'已移至第 '+(to+1)+' 页'
       commit(next,note,to,{dragged:true}).then(ok=>{
         if(!ok)return
         const site=document.querySelector('#grid .site[data-id="'+CSS.escape(id)+'"]')
